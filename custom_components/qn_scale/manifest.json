@@ -1,20 +1,29 @@
 {
   "domain": "qn_scale",
   "name": "QN Smart Scale",
+  "categories": [
+    "health_wellbeing"
+  ],
   "bluetooth": [
     {
       "connectable": true,
       "local_name": "QN-Scale"
     }
   ],
-  "codeowners": ["@zen29d"],
+  "codeowners": [
+    "@zen29d"
+  ],
   "config_flow": true,
-  "dependencies": ["bluetooth_adapters"],
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
   "documentation": "https://github.com/zen29d/ha-qn-smart-scale",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/zen29d/ha-qn-smart-scale/issues",
-  "loggers": ["custom_components.qn_scale"],
+  "loggers": [
+    "custom_components.qn_scale"
+  ],
   "requirements": [],
   "version": "1.4.0"
 }
