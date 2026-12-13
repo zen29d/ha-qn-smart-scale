@@ -55,7 +55,7 @@
           "add_profile": "Add a person",
           "edit_profile": "Edit a person",
           "remove_profile": "Remove people",
-          "settings": "Auto-assignment"
+          "settings": "Settings"
         }
       },
       "add_profile": {
@@ -82,11 +82,15 @@
         }
       },
       "settings": {
-        "title": "Auto-assignment",
+        "title": "Settings",
         "description": "Off: every weigh-in waits for you to pick the person. On: a weigh-in goes to the one person whose last weight is within the tolerance; if two people are that close, or nobody is, it waits for you. You can always reassign it.",
         "data": {
           "auto_assign": "Assign automatically when only one person matches",
-          "tolerance_kg": "Tolerance (kg)"
+          "tolerance_kg": "Tolerance (kg)",
+          "display_unit": "Scale display unit"
+        },
+        "data_description": {
+          "display_unit": "What the scale's own display shows. Home Assistant always records kg; change a Weight sensor's unit in its settings to see lb there."
         }
       },
       "edit_profile": {
@@ -122,6 +126,12 @@
       "options": {
         "male": "Male",
         "female": "Female"
+      }
+    },
+    "display_unit": {
+      "options": {
+        "kg": "Kilograms (kg)",
+        "lb": "Pounds (lb)"
       }
     }
   }

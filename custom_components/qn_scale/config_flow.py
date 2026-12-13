@@ -21,7 +21,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .body import SEXES
-from .const import CONF_AUTO_ASSIGN, CONF_DETAILS, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, LOCAL_NAME
+from .const import CONF_AUTO_ASSIGN, CONF_DETAILS, CONF_DISPLAY_UNIT, DISPLAY_UNITS, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, LOCAL_NAME
 from .people import UNASSIGNED
 
 
@@ -186,5 +186,7 @@ class QnScaleOptionsFlow(OptionsFlow):
                 vol.Required(CONF_AUTO_ASSIGN, default=opts.get(CONF_AUTO_ASSIGN, False)): bool,
                 vol.Required(CONF_TOLERANCE, default=opts.get(CONF_TOLERANCE, DEFAULT_TOLERANCE)):
                     vol.All(vol.Coerce(float), vol.Range(min=0.1, max=10)),
+                vol.Required(CONF_DISPLAY_UNIT, default=opts.get(CONF_DISPLAY_UNIT, "kg")): SelectSelector(
+                    SelectSelectorConfig(options=list(DISPLAY_UNITS), translation_key="display_unit")),
             }),
         )

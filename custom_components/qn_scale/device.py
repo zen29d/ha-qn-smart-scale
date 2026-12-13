@@ -23,13 +23,15 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .body import estimate
-from .const import ACTION_PREFIX, CONF_AUTO_ASSIGN, CONF_DETAILS, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, EVENT_WEIGH_IN
+from .const import ACTION_PREFIX, CONF_AUTO_ASSIGN, CONF_DETAILS, CONF_DISPLAY_UNIT, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, EVENT_WEIGH_IN
 from .people import Assignments
 from .protocol import (
     BATTERY_UUID,
     FIRMWARE_UUID,
     MANUFACTURER_UUID,
     NOTIFY_UUID,
+    UNIT_KG,
+    UNIT_LB,
     WRITE_UUID,
     Measurement,
     Session,
@@ -62,6 +64,7 @@ class QnScaleDevice:
         self.details: dict[str, dict] = dict(entry.options.get(CONF_DETAILS, {}))
         self.auto_assign: bool = entry.options.get(CONF_AUTO_ASSIGN, False)
         self.tolerance: float = entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE)
+        self.unit_byte = UNIT_LB if entry.options.get(CONF_DISPLAY_UNIT) == "lb" else UNIT_KG
         self.assignments = Assignments(None, list(self.profiles))
         self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._client: BleakClientWithServiceCache | None = None
@@ -217,7 +220,7 @@ class QnScaleDevice:
                 return
             await self._read_battery(client)
             await client.start_notify(NOTIFY_UUID, self._on_notify)
-            await self._write(config_command())
+            await self._write(config_command(self.unit_byte))
             await self._write(time_command())
             if not self._info_read:
                 await self._read_device_info(client)
@@ -300,7 +303,7 @@ class QnScaleDevice:
         pkt = bytes(data)
         self._record_raw(char, pkt)
         if session.needs_config(pkt) and time.monotonic() - self._last_config_write > 1.0:
-            self.hass.async_create_task(self._write(config_command()))
+            self.hass.async_create_task(self._write(config_command(self.unit_byte)))
         if measurement := session.feed(pkt):
             self._publish(measurement)
 

@@ -31,6 +31,7 @@ PKT_MEASURE = 0x10
 STATE_FINAL = 0x01
 
 UNIT_KG = 0x01
+UNIT_LB = 0x02  # display only: measurement packets stay in 0.01 kg (to be confirmed per model)
 QN_EPOCH = 946702800  # the QN apps' epoch constant (2000-01-01 05:00 UTC), kept as the scales expect it
 
 STABLE_PACKETS_TO_PUBLISH = 8  # ~1.5 s of final packets: enough for a steady impedance median

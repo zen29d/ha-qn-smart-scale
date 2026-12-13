@@ -24,6 +24,7 @@ def packets():
 def test_commands_match_the_real_session():
     host = [pkt for d, pkt in packets() if d == "H"]
     assert host[0] == p.config_command()  # 13 09 15 01 10 00 00 00 42, accepted by the scale
+    assert p.config_command(p.UNIT_LB).hex(' ') == '13 09 15 02 10 00 00 00 43'
     assert host[1][0] == 0x02 and len(host[1]) == 5
     assert p.time_command(p.QN_EPOCH + 0x32B0DB47) == host[1]
 
