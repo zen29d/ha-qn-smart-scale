@@ -60,12 +60,18 @@
       },
       "add_profile": {
         "title": "Add a person",
-        "description": "Each person gets their own Weight, Impedance and Last weigh-in. Height adds BMI; height, birth year and sex add estimated BMR, fat-free mass and body fat. Assign each weigh-in with the scale's 'Assigned to' selector or from the phone notification.",
+        "description": "Each person gets their own Weight, Impedance and Last weigh-in. Height adds BMI; height and sex add estimated fat-free mass and body fat; birth year adds BMR. Assign each weigh-in with the scale's 'Assigned to' selector or from the phone notification.",
         "data": {
           "name": "Name",
           "height_cm": "Height",
           "birth_year": "Birth year",
           "sex": "Sex"
+        },
+        "data_description": {
+          "name": "Shown on the person's sensors and on the notification buttons.",
+          "height_cm": "Needed for BMI and for all body estimates.",
+          "birth_year": "Optional. Only BMR (resting calories) uses age. Without it the person is treated as an adult; with it, children don't get adult-formula estimates (BMR from 18, body fat from 12).",
+          "sex": "Needed for BMR, fat-free mass and body fat: the formulas differ for men and women."
         }
       },
       "remove_profile": {
@@ -97,6 +103,12 @@
           "height_cm": "Height",
           "birth_year": "Birth year",
           "sex": "Sex"
+        },
+        "data_description": {
+          "name": "Shown on the person's sensors and on the notification buttons.",
+          "height_cm": "Needed for BMI and for all body estimates.",
+          "birth_year": "Optional. Only BMR (resting calories) uses age. Without it the person is treated as an adult; with it, children don't get adult-formula estimates (BMR from 18, body fat from 12).",
+          "sex": "Needed for BMR, fat-free mass and body fat: the formulas differ for men and women."
         }
       }
     },

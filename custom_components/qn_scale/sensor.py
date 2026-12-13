@@ -212,6 +212,12 @@ class BodyFigure(ProfileSensor):
     def native_value(self):
         return self.device.profile_estimates(self.profile_id)[self.field]
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if "birth_year" in self.needs or self.device.details.get(self.profile_id, {}).get("birth_year"):
+            return None
+        return {"note": "Estimate. No birth year set: assumed to be an adult."}
+
 
 class Bmi(BodyFigure):
     key = "bmi"
@@ -235,7 +241,7 @@ class Bmr(BodyFigure):
 class FatFreeMass(BodyFigure):
     key = "fat_free_mass"
     field = "fat_free_mass_kg"
-    needs = frozenset({"height_cm", "birth_year", "sex"})
+    needs = frozenset({"height_cm", "sex"})
     _attr_translation_key = "fat_free_mass"
     _attr_device_class = SensorDeviceClass.WEIGHT
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -246,7 +252,7 @@ class FatFreeMass(BodyFigure):
 class BodyFat(BodyFigure):
     key = "body_fat"
     field = "body_fat_pct"
-    needs = frozenset({"height_cm", "birth_year", "sex"})
+    needs = frozenset({"height_cm", "sex"})
     _attr_translation_key = "body_fat"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = PERCENTAGE

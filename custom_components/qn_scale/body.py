@@ -8,6 +8,9 @@ estimates (as in the scale makers' apps), not measurements.
 - Fat-free mass: Sun et al. (NHANES III), Am J Clin Nutr 2003;77:331-40, from height²/resistance, weight and
   resistance, ages 12-94. Developed with hand-to-foot impedance at 50 kHz; a foot-to-foot scale reads the legs
   more than the arms and trunk, so treat body fat as a trend, not an absolute.
+
+Birth year is optional: only BMR uses age. Without it a person is assumed to be an adult (body fat is still given);
+with it, the age limits of each formula apply.
 """
 from __future__ import annotations
 
@@ -52,12 +55,12 @@ def estimate(record: dict[str, Any] | None, details: dict[str, Any] | None, year
     weight = record["weight_kg"]
     out["bmi"] = bmi(weight, height)
     age = year - birth_year if birth_year else None
-    if age is None or sex not in SEXES:
+    if sex not in SEXES:
         return out
-    if age >= ADULT_AGE:
+    if age is not None and age >= ADULT_AGE:
         out["bmr_kcal"] = bmr_kcal(weight, height, age, sex)
     resistance = record.get("impedance_ohm")
-    if resistance and FFM_AGE_RANGE[0] <= age <= FFM_AGE_RANGE[1]:
+    if resistance and (age is None or FFM_AGE_RANGE[0] <= age <= FFM_AGE_RANGE[1]):
         ffm = fat_free_mass_kg(weight, height, resistance, sex)
         fat_pct = round((weight - ffm) / weight * 100, 1)
         if PLAUSIBLE_FAT_PCT[0] <= fat_pct <= PLAUSIBLE_FAT_PCT[1] and ffm < weight:

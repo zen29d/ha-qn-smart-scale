@@ -38,19 +38,21 @@ Every weigh-in lands on the scale first, then goes to a person:
 
 ### Body figures (estimates)
 
-Give a person their height, birth year and sex (Configure → Edit a person) and they also get:
+Give a person their height and sex, optionally birth year (Configure → Edit a person; each field explains itself),
+and they also get:
 
 | Sensor | Needs | How |
 | --- | --- | --- |
 | BMI | height | weight / height² |
 | BMR (estimate) | height, birth year, sex; adults | Mifflin-St Jeor (1990), kcal/day at rest |
-| Fat-free mass (estimate) | height, birth year, sex; ages 12-94; impedance | Sun et al. 2003 (NHANES III) |
+| Fat-free mass (estimate) | height, sex, impedance; ages 12-94 if birth year is set | Sun et al. 2003 (NHANES III) |
 | Body fat (estimate) | same | (weight − fat-free mass) / weight |
 
 The scale measures only weight and impedance: these come from population formulas, like the figures in the scale
 makers' apps. The body-fat equation was built with hand-to-foot impedance; a foot-to-foot scale reads mostly the
 legs, so use body fat as a trend for one person, not an absolute number. A weigh-in without impedance (socks) gives
 no body fat; results outside 2-70 % are not shown.
+Without a birth year the person is assumed to be an adult (the sensor's `note` attribute says so).
 
 People are separate devices (not under the scale), so they also work as their own dashboard cards.
 

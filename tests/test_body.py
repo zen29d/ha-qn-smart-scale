@@ -30,6 +30,8 @@ def test_estimate_needs_inputs():
     assert b.estimate(REC, None, 2026) == {"bmi": None, "bmr_kcal": None, "fat_free_mass_kg": None, "body_fat_pct": None}
     only_height = b.estimate(REC, {"height_cm": 172}, 2026)
     assert only_height["bmi"] == 22.3 and only_height["body_fat_pct"] is None and only_height["bmr_kcal"] is None
+    no_age = b.estimate(REC, {"height_cm": 172, "sex": "male"}, 2026)  # assumed adult
+    assert no_age["body_fat_pct"] == 16.8 and no_age["bmr_kcal"] is None
     no_impedance = b.estimate({"weight_kg": 66.0, "impedance_ohm": None}, ADULT_M, 2026)
     assert no_impedance["bmr_kcal"] == 1560 and no_impedance["body_fat_pct"] is None
     assert b.estimate(None, ADULT_M, 2026)["bmi"] is None
