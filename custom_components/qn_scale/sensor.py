@@ -38,6 +38,7 @@ class QnScaleSensor(RestoreSensor):
     _attr_has_entity_name = True
     _attr_should_poll = False
     key = ""
+    per_weigh_in = False  # value belongs to the weigh-in: "none this time" clears it instead of keeping the old one
 
     def __init__(self, device: QnScaleDevice) -> None:
         self.device = device
@@ -56,7 +57,9 @@ class QnScaleSensor(RestoreSensor):
     @callback
     def _update(self) -> None:
         value = self.current()
-        if value is not None and value != self._attr_native_value:
+        if value is None and not (self.per_weigh_in and self.device.measurement):
+            return
+        if value != self._attr_native_value:
             self._attr_native_value = value
             self.async_write_ha_state()
 
@@ -74,6 +77,7 @@ class Weight(QnScaleSensor):
 
 class Impedance(QnScaleSensor):
     key = "impedance"
+    per_weigh_in = True
     _attr_translation_key = "impedance"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "Ω"
@@ -84,6 +88,7 @@ class Impedance(QnScaleSensor):
 
 class Impedance2(QnScaleSensor):
     key = "impedance2"
+    per_weigh_in = True
     _attr_translation_key = "impedance2"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "Ω"
