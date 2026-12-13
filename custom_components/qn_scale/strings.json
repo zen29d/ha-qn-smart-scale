@@ -1,0 +1,24 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "description": "Set up {name}? Close the scale's phone app first: the scale talks to one device at a time."
+      },
+      "user": {
+        "description": "Step on the scale to wake it, then choose it.",
+        "data": { "address": "Scale" }
+      }
+    },
+    "abort": {
+      "already_configured": "This scale is already set up.",
+      "no_devices_found": "No QN scale found. Step on it to wake it (it only advertises while on) and try again."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "impedance": { "name": "Impedance" },
+      "last_weigh_in": { "name": "Last weigh-in" }
+    }
+  }
+}
