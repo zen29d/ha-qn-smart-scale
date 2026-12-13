@@ -10,10 +10,10 @@
   "codeowners": ["@zen29d"],
   "config_flow": true,
   "dependencies": ["bluetooth_adapters"],
-  "documentation": "https://github.com/zen29d/ha-qn-scale",
+  "documentation": "https://github.com/zen29d/ha-qn-smart-scale",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/zen29d/ha-qn-scale/issues",
+  "issue_tracker": "https://github.com/zen29d/ha-qn-smart-scale/issues",
   "loggers": ["custom_components.qn_scale"],
   "requirements": [],
   "version": "1.4.0"

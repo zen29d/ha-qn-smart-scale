@@ -92,7 +92,7 @@ may win, and that weigh-in won't reach Home Assistant.
 
 ### HACS
 
-1. HACS → ⋮ → **Custom repositories** → add `https://github.com/zen29d/ha-qn-scale`, category **Integration**.
+1. HACS → ⋮ → **Custom repositories** → add `https://github.com/zen29d/ha-qn-smart-scale`, category **Integration**.
 2. Install **QN Smart Scale**, then restart Home Assistant.
 
 ### Manual
