@@ -107,6 +107,9 @@ Step on the scale. Home Assistant shows **QN Smart Scale discovered** under Sett
 Requirements: Home Assistant with a working Bluetooth adapter, or an ESPHome Bluetooth proxy within range of the
 scale (with `active: true`).
 
+**Units:** Home Assistant always records kg. To see pounds in Home Assistant, set *Unit of measurement* to lb in a
+Weight sensor's settings. The scale's own display unit is under Configure → Settings → *Scale display unit*.
+
 ## Protocol
 
 Documented in [`protocol.py`](custom_components/qn_scale/protocol.py) (FFF0 service: FFF1 notify, FFF2 write;
