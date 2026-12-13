@@ -60,7 +60,7 @@
       },
       "add_profile": {
         "title": "Add a person",
-        "description": "Each person gets their own Weight, Impedance and Last weigh-in. Height adds BMI; height and sex add estimated fat-free mass and body fat; birth year adds BMR. Assign each weigh-in with the scale's 'Assigned to' selector or from the phone notification.",
+        "description": "Only the name is required.",
         "data": {
           "name": "Name",
           "height_cm": "Height",
@@ -68,10 +68,10 @@
           "sex": "Sex"
         },
         "data_description": {
-          "name": "Shown on the person's sensors and on the notification buttons.",
-          "height_cm": "Needed for BMI and for all body estimates.",
-          "birth_year": "Optional. Only BMR (resting calories) uses age. Without it the person is treated as an adult; with it, children don't get adult-formula estimates (BMR from 18, body fat from 12).",
-          "sex": "Needed for BMR, fat-free mass and body fat: the formulas differ for men and women."
+          "name": "Shown on their sensors and notification buttons.",
+          "height_cm": "Adds BMI. With sex, also body fat and fat-free mass (estimates).",
+          "birth_year": "Optional. Adds BMR (resting calories). Without it the person is treated as an adult.",
+          "sex": "Needed for body fat, fat-free mass and BMR: the formulas differ for men and women."
         }
       },
       "remove_profile": {
@@ -97,7 +97,7 @@
       },
       "edit_details": {
         "title": "Edit {name}",
-        "description": "Leave a field empty to remove it.",
+        "description": "Clear a field to remove it.",
         "data": {
           "name": "Name",
           "height_cm": "Height",
@@ -105,10 +105,10 @@
           "sex": "Sex"
         },
         "data_description": {
-          "name": "Shown on the person's sensors and on the notification buttons.",
-          "height_cm": "Needed for BMI and for all body estimates.",
-          "birth_year": "Optional. Only BMR (resting calories) uses age. Without it the person is treated as an adult; with it, children don't get adult-formula estimates (BMR from 18, body fat from 12).",
-          "sex": "Needed for BMR, fat-free mass and body fat: the formulas differ for men and women."
+          "name": "Shown on their sensors and notification buttons.",
+          "height_cm": "Adds BMI. With sex, also body fat and fat-free mass (estimates).",
+          "birth_year": "Optional. Adds BMR (resting calories). Without it the person is treated as an adult.",
+          "sex": "Needed for body fat, fat-free mass and BMR: the formulas differ for men and women."
         }
       }
     },
