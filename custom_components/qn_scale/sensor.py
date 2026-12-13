@@ -89,11 +89,6 @@ class Impedance(QnScaleSensor):
     def current(self):
         return self.device.measurement.impedance_ohm if self.device.measurement else None
 
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        m = self.device.measurement
-        return {"impedance_1": m.impedance1_ohm, "impedance_2": m.impedance2_ohm} if m else None
-
 
 class LastWeighIn(QnScaleSensor):
     key = "last_weigh_in"
@@ -207,6 +202,7 @@ class BodyFigure(ProfileSensor):
     """An estimate from body.py; `needs` = the person details it requires."""
 
     needs: frozenset[str] = frozenset()
+    age_limited = False  # the formula has an age range: without a birth year the person is assumed adult
 
     @property
     def native_value(self):
@@ -214,7 +210,7 @@ class BodyFigure(ProfileSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        if "birth_year" in self.needs or self.device.details.get(self.profile_id, {}).get("birth_year"):
+        if not self.age_limited or self.device.details.get(self.profile_id, {}).get("birth_year"):
             return None
         return {"note": "Estimate. No birth year set: assumed to be an adult."}
 
@@ -242,6 +238,7 @@ class FatFreeMass(BodyFigure):
     key = "fat_free_mass"
     field = "fat_free_mass_kg"
     needs = frozenset({"height_cm", "sex"})
+    age_limited = True
     _attr_translation_key = "fat_free_mass"
     _attr_device_class = SensorDeviceClass.WEIGHT
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -253,6 +250,7 @@ class BodyFat(BodyFigure):
     key = "body_fat"
     field = "body_fat_pct"
     needs = frozenset({"height_cm", "sex"})
+    age_limited = True
     _attr_translation_key = "body_fat"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = PERCENTAGE

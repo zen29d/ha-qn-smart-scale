@@ -11,7 +11,7 @@ One device per scale, with:
 | Entity | What |
 | --- | --- |
 | Weight | kg, 0.01 kg resolution, the stable reading of each weigh-in |
-| Impedance | Ω, the body impedance measured through bare feet: the average of the two values the scale sends (only the first if they differ by more than 20 %); both raw values are attributes. *Unknown* when there was no skin contact (socks) |
+| Impedance | Ω, the body impedance measured through bare feet: the average of the two values the scale sends (only the first if they differ by more than 20 %); the raw values are in diagnostics and the event. *Unknown* when there was no skin contact (socks) |
 | Last weigh-in | when the last weight was taken |
 | Battery | % (diagnostic), read at each weigh-in |
 | Last session | diagnostic: what happened when the scale last woke (connecting, connect failed with RSSI, weighed X kg) |
