@@ -36,6 +36,24 @@ Every weigh-in lands on the scale first, then goes to a person:
   weight is within the tolerance (2 kg by default). If two people are that close, or nobody is, it waits for you.
   The scale can't tell people apart beyond weight, so similar weights always ask.
 
+### Body figures (estimates)
+
+Give a person their height, birth year and sex (Configure → Edit a person) and they also get:
+
+| Sensor | Needs | How |
+| --- | --- | --- |
+| BMI | height | weight / height² |
+| BMR (estimate) | height, birth year, sex; adults | Mifflin-St Jeor (1990), kcal/day at rest |
+| Fat-free mass (estimate) | height, birth year, sex; ages 12-94; impedance | Sun et al. 2003 (NHANES III) |
+| Body fat (estimate) | same | (weight − fat-free mass) / weight |
+
+The scale measures only weight and impedance: these come from population formulas, like the figures in the scale
+makers' apps. The body-fat equation was built with hand-to-foot impedance; a foot-to-foot scale reads mostly the
+legs, so use body fat as a trend for one person, not an absolute number. A weigh-in without impedance (socks) gives
+no body fat; results outside 2-70 % are not shown.
+
+People are separate devices (not under the scale), so they also work as their own dashboard cards.
+
 Each weigh-in fires the event `qn_scale_weigh_in` with `weight_kg`, `impedance_ohm` (and the raw `impedance1_ohm`, `impedance2_ohm`),
 `assigned_to`, `candidates` (people within the tolerance) and `actions`: ready-made notification buttons, likely
 people first, at most three. A tapped button (`QN_SCALE_ASSIGN_<id>`) is handled by the integration itself, so the

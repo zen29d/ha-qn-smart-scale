@@ -22,7 +22,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import ACTION_PREFIX, CONF_AUTO_ASSIGN, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, EVENT_WEIGH_IN
+from .body import estimate
+from .const import ACTION_PREFIX, CONF_AUTO_ASSIGN, CONF_DETAILS, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, EVENT_WEIGH_IN
 from .people import Assignments
 from .protocol import (
     BATTERY_UUID,
@@ -58,6 +59,7 @@ class QnScaleDevice:
         self.status = "waiting for a weigh-in"
         self.stats: dict = {"sessions": 0, "measurements": 0, "connect_errors": 0, "last_error": None, "last_rssi": None}
         self.profiles: dict[str, str] = dict(entry.options.get(CONF_PROFILES, {}))
+        self.details: dict[str, dict] = dict(entry.options.get(CONF_DETAILS, {}))
         self.auto_assign: bool = entry.options.get(CONF_AUTO_ASSIGN, False)
         self.tolerance: float = entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE)
         self.assignments = Assignments(None, list(self.profiles))
@@ -366,6 +368,9 @@ class QnScaleDevice:
 
     def profile_record(self, profile_id: str) -> dict[str, Any] | None:
         return self.assignments.profiles.get(profile_id, {}).get("current")
+
+    def profile_estimates(self, profile_id: str) -> dict[str, Any]:
+        return estimate(self.profile_record(profile_id), self.details.get(profile_id), dt_util.now().year)
 
     @property
     def last_packet(self) -> str:

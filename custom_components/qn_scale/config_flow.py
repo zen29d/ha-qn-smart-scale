@@ -1,6 +1,7 @@
 """Set up from Bluetooth discovery (automatic) or by picking a discovered scale."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 from uuid import uuid4
 
@@ -11,8 +12,16 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import callback
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+)
 
-from .const import CONF_AUTO_ASSIGN, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, LOCAL_NAME
+from .body import SEXES
+from .const import CONF_AUTO_ASSIGN, CONF_DETAILS, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, LOCAL_NAME
 from .people import UNASSIGNED
 
 
@@ -64,7 +73,10 @@ class QnScaleConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class QnScaleOptionsFlow(OptionsFlow):
-    """Profiles (people who use the scale) and auto-assignment."""
+    """People who use the scale (name + optional height, birth year, sex) and auto-assignment."""
+
+    def __init__(self) -> None:
+        self._editing: str | None = None
 
     def _options(self, **changes: Any) -> dict[str, Any]:
         return {**self.config_entry.options, **changes}
@@ -73,33 +85,92 @@ class QnScaleOptionsFlow(OptionsFlow):
     def _profiles(self) -> dict[str, str]:
         return dict(self.config_entry.options.get(CONF_PROFILES, {}))
 
+    @property
+    def _details(self) -> dict[str, dict]:
+        return dict(self.config_entry.options.get(CONF_DETAILS, {}))
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         menu = ["add_profile", "settings"]
         if self._profiles:
-            menu.insert(1, "remove_profile")
+            menu[1:1] = ["edit_profile", "remove_profile"]
         return self.async_show_menu(step_id="init", menu_options=menu)
+
+    # ---- add / edit ----------------------------------------------------------------------------
+    def _person_schema(self, name: str | None = None, details: dict | None = None) -> vol.Schema:
+        details = details or {}
+
+        def suggested(key: str) -> dict:
+            return {"suggested_value": details.get(key)} if details.get(key) is not None else {}
+
+        return vol.Schema({
+            vol.Required(CONF_NAME, description={"suggested_value": name} if name else {}): str,
+            vol.Optional("height_cm", description=suggested("height_cm")): NumberSelector(NumberSelectorConfig(
+                min=50, max=250, step=0.5, unit_of_measurement="cm", mode=NumberSelectorMode.BOX)),
+            vol.Optional("birth_year", description=suggested("birth_year")): NumberSelector(NumberSelectorConfig(
+                min=1900, max=date.today().year, step=1, mode=NumberSelectorMode.BOX)),
+            vol.Optional("sex", description=suggested("sex")): SelectSelector(SelectSelectorConfig(
+                options=list(SEXES), translation_key="sex")),
+        })
+
+    def _save_person(self, pid: str, user_input: dict[str, Any]) -> ConfigFlowResult:
+        details = {}
+        if user_input.get("height_cm"):
+            details["height_cm"] = float(user_input["height_cm"])
+        if user_input.get("birth_year"):
+            details["birth_year"] = int(user_input["birth_year"])
+        if user_input.get("sex") in SEXES:
+            details["sex"] = user_input["sex"]
+        profiles = {**self._profiles, pid: user_input[CONF_NAME].strip()}
+        all_details = {**self._details, pid: details}
+        return self.async_create_entry(data=self._options(**{CONF_PROFILES: profiles, CONF_DETAILS: all_details}))
+
+    def _name_error(self, name: str, pid: str | None) -> str | None:
+        taken = {n.casefold() for p, n in self._profiles.items() if p != pid} | {UNASSIGNED.casefold()}
+        if not name.strip():
+            return "empty_name"
+        return "name_exists" if name.strip().casefold() in taken else None
 
     async def async_step_add_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            name = user_input[CONF_NAME].strip()
-            taken = {n.casefold() for n in self._profiles.values()} | {UNASSIGNED.casefold()}
-            if not name:
-                errors[CONF_NAME] = "empty_name"
-            elif name.casefold() in taken:
-                errors[CONF_NAME] = "name_exists"
+            if err := self._name_error(user_input[CONF_NAME], None):
+                errors[CONF_NAME] = err
             else:
-                profiles = {**self._profiles, uuid4().hex[:8]: name}
-                return self.async_create_entry(data=self._options(**{CONF_PROFILES: profiles}))
+                return self._save_person(uuid4().hex[:8], user_input)
+        return self.async_show_form(step_id="add_profile", data_schema=self._person_schema(), errors=errors)
+
+    async def async_step_edit_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._editing = user_input[CONF_PROFILES]
+            return await self.async_step_edit_details()
         return self.async_show_form(
-            step_id="add_profile", data_schema=vol.Schema({vol.Required(CONF_NAME): str}), errors=errors,
+            step_id="edit_profile", data_schema=vol.Schema({vol.Required(CONF_PROFILES): vol.In(self._profiles)}),
         )
 
+    async def async_step_edit_details(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        pid = self._editing
+        assert pid is not None
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if err := self._name_error(user_input[CONF_NAME], pid):
+                errors[CONF_NAME] = err
+            else:
+                return self._save_person(pid, user_input)
+        return self.async_show_form(
+            step_id="edit_details",
+            data_schema=self._person_schema(self._profiles[pid], self._details.get(pid)),
+            errors=errors,
+            description_placeholders={"name": self._profiles[pid]},
+        )
+
+    # ---- remove / settings ---------------------------------------------------------------------
     async def async_step_remove_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         profiles = self._profiles
         if user_input is not None:
-            remaining = {pid: n for pid, n in profiles.items() if pid not in user_input[CONF_PROFILES]}
-            return self.async_create_entry(data=self._options(**{CONF_PROFILES: remaining}))
+            gone = set(user_input[CONF_PROFILES])
+            remaining = {pid: n for pid, n in profiles.items() if pid not in gone}
+            details = {pid: d for pid, d in self._details.items() if pid not in gone}
+            return self.async_create_entry(data=self._options(**{CONF_PROFILES: remaining, CONF_DETAILS: details}))
         return self.async_show_form(
             step_id="remove_profile",
             data_schema=vol.Schema({vol.Required(CONF_PROFILES): cv.multi_select(profiles)}),

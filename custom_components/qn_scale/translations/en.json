@@ -27,6 +27,18 @@
       },
       "last_session": {
         "name": "Last session"
+      },
+      "bmi": {
+        "name": "BMI"
+      },
+      "bmr": {
+        "name": "BMR (estimate)"
+      },
+      "fat_free_mass": {
+        "name": "Fat-free mass (estimate)"
+      },
+      "body_fat": {
+        "name": "Body fat (estimate)"
       }
     },
     "select": {
@@ -41,15 +53,19 @@
         "title": "Profiles",
         "menu_options": {
           "add_profile": "Add a person",
+          "edit_profile": "Edit a person",
           "remove_profile": "Remove people",
           "settings": "Auto-assignment"
         }
       },
       "add_profile": {
         "title": "Add a person",
-        "description": "Each person gets their own Weight, Impedance and Last weigh-in sensors. Assign each weigh-in to a person with the scale's 'Assigned to' selector or from the phone notification.",
+        "description": "Each person gets their own Weight, Impedance and Last weigh-in. Height adds BMI; height, birth year and sex add estimated BMR, fat-free mass and body fat. Assign each weigh-in with the scale's 'Assigned to' selector or from the phone notification.",
         "data": {
-          "name": "Name"
+          "name": "Name",
+          "height_cm": "Height",
+          "birth_year": "Birth year",
+          "sex": "Sex"
         }
       },
       "remove_profile": {
@@ -66,11 +82,35 @@
           "auto_assign": "Assign automatically when only one person matches",
           "tolerance_kg": "Tolerance (kg)"
         }
+      },
+      "edit_profile": {
+        "title": "Edit a person",
+        "data": {
+          "profiles": "Person"
+        }
+      },
+      "edit_details": {
+        "title": "Edit {name}",
+        "description": "Leave a field empty to remove it.",
+        "data": {
+          "name": "Name",
+          "height_cm": "Height",
+          "birth_year": "Birth year",
+          "sex": "Sex"
+        }
       }
     },
     "error": {
       "name_exists": "There is already a person with that name.",
       "empty_name": "Enter a name."
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "male": "Male",
+        "female": "Female"
+      }
     }
   }
 }

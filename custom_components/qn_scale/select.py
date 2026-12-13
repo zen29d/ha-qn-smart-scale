@@ -7,14 +7,16 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 
+from . import remove_stale_entities
 from .device import QnScaleDevice
 from .people import UNASSIGNED
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     device: QnScaleDevice = entry.runtime_data
-    if device.profiles:
-        async_add_entities([AssignedTo(device)])
+    entities = [AssignedTo(device)] if device.profiles else []
+    remove_stale_entities(hass, entry, "select", entities)
+    async_add_entities(entities)
 
 
 class AssignedTo(SelectEntity):
