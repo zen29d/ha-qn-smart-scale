@@ -9,7 +9,6 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .device import QnScaleDevice
 from .people import UNASSIGNED
-from .sensor import scale_device_info
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
@@ -26,7 +25,7 @@ class AssignedTo(SelectEntity):
     def __init__(self, device: QnScaleDevice) -> None:
         self.device = device
         self._attr_unique_id = f"{device.address}_assigned_to"
-        self._attr_device_info = scale_device_info(device)
+        self._attr_device_info = device.device_info
         self._by_name = {name: pid for pid, name in device.profiles.items()}
         self._attr_options = [UNASSIGNED, *self._by_name]
 

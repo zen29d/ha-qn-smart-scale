@@ -20,6 +20,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     device = QnScaleDevice(hass, entry, entry.data[CONF_ADDRESS])
     await device.async_load()
     entry.runtime_data = device
+    # Registered before the platforms so profile devices can point at it (via_device_id).
+    device.device_id = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **device.device_info.as_dict()).id
     _remove_stale_profile_devices(hass, entry, device)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(device.async_start())
@@ -44,5 +46,5 @@ def _remove_stale_profile_devices(hass: HomeAssistant, entry: ConfigEntry, devic
     keep = {(DOMAIN, device.address)} | {profile_identifier(device.address, pid) for pid in device.profiles}
     for dev in dr.async_entries_for_config_entry(registry, entry.entry_id):
         if not dev.identifiers & keep:
-            registry.async_update_device(dev.id, remove_config_entry_id=entry.entry_id)
+            registry.async_remove_device(dev.id)
 

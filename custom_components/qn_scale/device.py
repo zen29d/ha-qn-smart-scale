@@ -16,6 +16,7 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -68,6 +69,17 @@ class QnScaleDevice:
         self._last_config_write = 0.0
         self._timeout: asyncio.TimerHandle | None = None
         self._listeners: list[Callable[[], None]] = []
+        self.device_id: str | None = None  # the scale in the device registry, set at setup
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.address)},
+            connections={(CONNECTION_BLUETOOTH, self.address)},
+            name=self.name,
+            manufacturer="QN (Yolanda)",
+            model="QN-Scale body scale",
+        )
 
     # ---- listeners (entities) ------------------------------------------------------------------
     @callback
@@ -94,6 +106,7 @@ class QnScaleDevice:
                 self._on_advertisement,
                 bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
                 bluetooth.BluetoothScanningMode.ACTIVE,
+                replay=bluetooth.BluetoothCallbackReplay.DISABLED,  # a cached advert is not a scale that is awake
             ),
             async_track_time_interval(self.hass, self._poll, timedelta(seconds=POLL_S)),
             self.hass.bus.async_listen("mobile_app_notification_action", self._on_notification_action),
@@ -136,6 +149,8 @@ class QnScaleDevice:
     @callback
     def _maybe_start(self, info: bluetooth.BluetoothServiceInfoBleak) -> None:
         self._last_advert = max(self._last_advert, info.time)
+        if time.monotonic() - info.time > ADVERT_MAX_AGE_S:
+            return  # stale: the scale has gone back to sleep
         if self._busy or self._client or time.monotonic() < self._cooldown_until:
             return
         self._busy = True
@@ -210,9 +225,8 @@ class QnScaleDevice:
             except BleakError as err:
                 _LOGGER.debug("%s: reading %s failed: %s", self.address, key, err)
         self._info_read = True
-        registry = dr.async_get(self.hass)
-        if values and (entry := registry.async_get_device(identifiers={(DOMAIN, self.address)})):
-            registry.async_update_device(entry.id, **values)
+        if values and self.device_id:
+            dr.async_get(self.hass).async_update_device(self.device_id, **values)
 
     async def _write(self, data: bytes) -> None:
         if self._client and self._client.is_connected:

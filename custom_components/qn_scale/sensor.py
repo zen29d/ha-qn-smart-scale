@@ -16,22 +16,11 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfMass
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 
 from . import profile_identifier
-from .const import DOMAIN
 from .device import QnScaleDevice
-
-
-def scale_device_info(device: QnScaleDevice) -> DeviceInfo:
-    return DeviceInfo(
-        identifiers={(DOMAIN, device.address)},
-        connections={(CONNECTION_BLUETOOTH, device.address)},
-        name=device.name,
-        manufacturer="QN (Yolanda)",
-        model="QN-Scale body scale",
-    )
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
@@ -53,7 +42,7 @@ class QnScaleSensor(RestoreSensor):
     def __init__(self, device: QnScaleDevice) -> None:
         self.device = device
         self._attr_unique_id = f"{device.address}_{self.key}"
-        self._attr_device_info = scale_device_info(device)
+        self._attr_device_info = device.device_info
 
     def current(self):
         raise NotImplementedError
@@ -139,7 +128,7 @@ class LastSession(SensorEntity):
     def __init__(self, device: QnScaleDevice) -> None:
         self.device = device
         self._attr_unique_id = f"{device.address}_last_session"
-        self._attr_device_info = scale_device_info(device)
+        self._attr_device_info = device.device_info
 
     @property
     def native_value(self) -> str:
@@ -169,7 +158,7 @@ class ProfileSensor(SensorEntity):
             name=name,
             manufacturer="QN Smart Scale",
             model="Profile",
-            via_device=(DOMAIN, device.address),
+            via_device_id=device.device_id,
         )
 
     @property
