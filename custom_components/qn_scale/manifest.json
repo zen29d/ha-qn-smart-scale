@@ -1,14 +1,14 @@
 {
   "domain": "qn_scale",
   "name": "QN Smart Scale",
-  "categories": [
-    "health_wellbeing"
-  ],
   "bluetooth": [
     {
       "connectable": true,
       "local_name": "QN-Scale"
     }
+  ],
+  "categories": [
+    "health_wellbeing"
   ],
   "codeowners": [
     "@zen29d"
