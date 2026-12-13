@@ -26,7 +26,7 @@ from .device import QnScaleDevice
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     device: QnScaleDevice = entry.runtime_data
     entities: list[SensorEntity] = [
-        Weight(device), Impedance(device), Impedance2(device), LastWeighIn(device), Battery(device), LastSession(device),
+        Weight(device), Impedance(device), LastWeighIn(device), Battery(device), LastSession(device),
     ]
     for pid, name in device.profiles.items():
         entities += [cls(device, pid, name) for cls in (ProfileWeight, ProfileImpedance, ProfileLastWeighIn)]
@@ -85,16 +85,10 @@ class Impedance(QnScaleSensor):
     def current(self):
         return self.device.measurement.impedance_ohm if self.device.measurement else None
 
-
-class Impedance2(QnScaleSensor):
-    key = "impedance2"
-    per_weigh_in = True
-    _attr_translation_key = "impedance2"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = "Ω"
-
-    def current(self):
-        return self.device.measurement.impedance2_ohm if self.device.measurement else None
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        m = self.device.measurement
+        return {"impedance_1": m.impedance1_ohm, "impedance_2": m.impedance2_ohm} if m else None
 
 
 class LastWeighIn(QnScaleSensor):

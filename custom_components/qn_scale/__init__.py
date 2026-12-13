@@ -4,7 +4,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import DOMAIN
 from .device import QnScaleDevice
@@ -23,6 +23,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Registered before the platforms so profile devices can point at it (via_device_id).
     device.device_id = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **device.device_info.as_dict()).id
     _remove_stale_profile_devices(hass, entry, device)
+    ent_reg = er.async_get(hass)
+    if old := ent_reg.async_get_entity_id("sensor", DOMAIN, f"{device.address}_impedance2"):
+        ent_reg.async_remove(old)  # 1.2.0: one Impedance (both raw values are its attributes)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(device.async_start())
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))

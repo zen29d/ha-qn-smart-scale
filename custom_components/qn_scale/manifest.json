@@ -1,6 +1,6 @@
 {
   "domain": "qn_scale",
-  "name": "QN Smart Scale (Bluetooth)",
+  "name": "QN Smart Scale",
   "bluetooth": [
     {
       "connectable": true,
@@ -16,5 +16,5 @@
   "issue_tracker": "https://github.com/zen29d/ha-qn-scale/issues",
   "loggers": ["custom_components.qn_scale"],
   "requirements": [],
-  "version": "1.1.2"
+  "version": "1.2.0"
 }

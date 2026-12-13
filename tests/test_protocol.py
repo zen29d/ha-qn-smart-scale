@@ -59,7 +59,16 @@ def test_replay_publishes_exactly_once_per_weigh_in():
     assert m.weight_kg == 65.45 and m.final
     assert 490 <= m.impedance_ohm <= 515
     assert 490 <= m.impedance2_ohm <= 515
+    assert 490 <= m.impedance1_ohm <= 515
+    assert m.impedance_ohm == round((m.impedance1_ohm + m.impedance2_ohm) / 2)
     assert s.flush() is None
+
+
+def test_combine_impedance():
+    assert p.combine_impedance(506, 499) == 502
+    assert p.combine_impedance(500, None) == 500 and p.combine_impedance(None, 480) == 480
+    assert p.combine_impedance(None, None) is None
+    assert p.combine_impedance(500, 250) == 500  # disagree: different paths, keep the first
 
 
 def test_flush_reports_a_steady_non_final_reading():

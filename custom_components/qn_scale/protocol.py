@@ -72,11 +72,27 @@ def parse_measurement(pkt: bytes) -> Reading | None:
     return Reading(round(weight, 2), state, imp)
 
 
+IMPEDANCE_AGREE = 0.2  # two values within 20 % of each other are two samples of the same path
+
+
+def combine_impedance(imp1: int | None, imp2: int | None) -> int | None:
+    """One impedance from the packet's two slots.
+
+    On the HealthifyMe scale both slots read within a few ohms and swap order, so they are averaged. If they
+    disagree (a scale that puts a different path or frequency in slot 2), only the first is used.
+    """
+    if imp1 is not None and imp2 is not None:
+        mean = (imp1 + imp2) / 2
+        return round(mean) if abs(imp1 - imp2) <= IMPEDANCE_AGREE * mean else imp1
+    return imp1 if imp1 is not None else imp2
+
+
 @dataclass
 class Measurement:
     weight_kg: float
-    impedance_ohm: int | None
+    impedance_ohm: int | None  # combined, see combine_impedance
     final: bool  # False when taken from a steady but never-final reading (scale gave no impedance)
+    impedance1_ohm: int | None = None  # raw slots, median over the final packets
     impedance2_ohm: int | None = None
 
 
@@ -121,8 +137,9 @@ class Session:
             return None
         imp1 = [x.impedance[0] for x in self._final if x.impedance and 100 <= x.impedance[0] <= 3000]
         imp2 = [x.impedance[1] for x in self._final if x.impedance and 100 <= x.impedance[1] <= 3000]
-        self.published = Measurement(r.weight_kg, int(median(imp1)) if imp1 else None, True,
-                                     int(median(imp2)) if imp2 else None)
+        i1 = int(median(imp1)) if imp1 else None
+        i2 = int(median(imp2)) if imp2 else None
+        self.published = Measurement(r.weight_kg, combine_impedance(i1, i2), True, i1, i2)
         self._final = []
         return self.published
 

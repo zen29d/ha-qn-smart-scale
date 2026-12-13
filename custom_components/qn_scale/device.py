@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -42,6 +43,7 @@ SESSION_MAX_S = 180  # never hold the scale longer than this
 POLL_S = 2  # Bluetooth callbacks only fire when the advert *changes*; a repeat weigh-in sends the same advert
 ADVERT_MAX_AGE_S = 5
 STORE_VERSION = 1
+RAW_PACKETS_KEPT = 600  # last session's raw notifications, for the diagnostics download
 
 
 class QnScaleDevice:
@@ -70,6 +72,12 @@ class QnScaleDevice:
         self._timeout: asyncio.TimerHandle | None = None
         self._listeners: list[Callable[[], None]] = []
         self.device_id: str | None = None  # the scale in the device registry, set at setup
+        # Raw capture of the last session: GATT layout, advert and every notification. Lets someone with a
+        # different scale send the data needed to support it (debug log or diagnostics download).
+        self.gatt_table: list[str] = []
+        self.advert: dict[str, Any] = {}
+        self.raw_packets: deque[str] = deque(maxlen=RAW_PACKETS_KEPT)
+        self._session_t0 = 0.0
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -175,6 +183,16 @@ class QnScaleDevice:
         ble_device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True) or info.device
         self._session = Session()
         self.stats["sessions"] += 1
+        self.raw_packets.clear()
+        self._session_t0 = time.monotonic()
+        self.advert = {
+            "name": info.name,
+            "rssi": info.rssi,
+            "manufacturer_data": {str(k): v.hex(" ") for k, v in info.manufacturer_data.items()},
+            "service_data": {k: v.hex(" ") for k, v in info.service_data.items()},
+            "service_uuids": list(info.service_uuids),
+        }
+        _LOGGER.debug("%s: woke up, advert %s", self.address, self.advert)
         try:
             client = await establish_connection(
                 BleakClientWithServiceCache, ble_device, self.name,
@@ -191,6 +209,10 @@ class QnScaleDevice:
         self._timeout = self.hass.loop.call_later(SESSION_MAX_S, lambda: self.hass.async_create_task(self.async_stop()))
         self._set_status("connected, weighing")
         try:
+            self._record_gatt(client)
+            if not client.services.get_characteristic(NOTIFY_UUID):
+                await self._capture_unknown_variant(client)
+                return
             await self._read_battery(client)
             await client.start_notify(NOTIFY_UUID, self._on_notify)
             await self._write(config_command())
@@ -203,6 +225,40 @@ class QnScaleDevice:
             _LOGGER.warning("%s: session setup failed: %s", self.address, err)
             self._set_status(f"setup failed: {err}")
             await self.async_stop()
+
+    def _record_gatt(self, client) -> None:
+        self.gatt_table = [
+            f"{service.uuid} {char.uuid} [{','.join(char.properties)}]"
+            for service in client.services
+            for char in service.characteristics
+        ]
+        _LOGGER.debug("%s: GATT layout:\n  %s", self.address, "\n  ".join(self.gatt_table))
+
+    async def _capture_unknown_variant(self, client) -> None:
+        """Not the FFF0 layout this integration speaks: listen to everything the scale notifies, write nothing."""
+        _LOGGER.warning(
+            "%s: unknown scale layout (no %s); recording its raw notifications for this session. "
+            "Download diagnostics or enable debug logging to share them", self.address, NOTIFY_UUID,
+        )
+        self._set_status("unknown scale layout: raw data recorded (see diagnostics)")
+        for service in client.services:
+            for char in service.characteristics:
+                if {"notify", "indicate"} & set(char.properties):
+                    try:
+                        await client.start_notify(char, self._on_raw)
+                    except BleakError as err:
+                        _LOGGER.debug("%s: cannot subscribe to %s: %s", self.address, char.uuid, err)
+
+    @callback
+    def _record_raw(self, char, data: bytes) -> None:
+        uuid = getattr(char, "uuid", str(char))
+        line = f"{time.monotonic() - self._session_t0:7.3f} {uuid[4:8] if len(uuid) == 36 else uuid} {data.hex(' ')}"
+        self.raw_packets.append(line)
+        _LOGGER.debug("%s: rx %s", self.address, line)
+
+    @callback
+    def _on_raw(self, char, data: bytearray) -> None:
+        self._record_raw(char, bytes(data))
 
     async def _read_battery(self, client) -> None:
         try:
@@ -235,11 +291,12 @@ class QnScaleDevice:
                 self._last_config_write = time.monotonic()
 
     @callback
-    def _on_notify(self, _char, data: bytearray) -> None:
+    def _on_notify(self, char, data: bytearray) -> None:
         session = self._session
         if session is None:
             return
         pkt = bytes(data)
+        self._record_raw(char, pkt)
         if session.needs_config(pkt) and time.monotonic() - self._last_config_write > 1.0:
             self.hass.async_create_task(self._write(config_command()))
         if measurement := session.feed(pkt):
@@ -282,6 +339,7 @@ class QnScaleDevice:
             "scale": self.name,
             "weight_kg": measurement.weight_kg,
             "impedance_ohm": measurement.impedance_ohm,
+            "impedance1_ohm": measurement.impedance1_ohm,
             "impedance2_ohm": measurement.impedance2_ohm,
             "assigned_to": self.profiles.get(assigned) if assigned else None,
             "candidates": [self.profiles[pid] for pid in candidates],

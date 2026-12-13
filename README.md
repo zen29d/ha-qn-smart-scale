@@ -1,4 +1,4 @@
-# QN Smart Scale (Bluetooth) for Home Assistant
+# QN Smart Scale for Home Assistant
 
 Read your **weight straight from a QN ("QN-Scale") Bluetooth body scale**: locally, with no cloud, no phone app and
 no account. QN (Qingniu/Yolanda) is the chipset inside many budget smart scales; this integration was built and
@@ -11,10 +11,9 @@ One device per scale, with:
 | Entity | What |
 | --- | --- |
 | Weight | kg, 0.01 kg resolution, the stable reading of each weigh-in |
-| Impedance | Ω, the body impedance the scale measures through your feet (median of the final readings) |
+| Impedance | Ω, the body impedance measured through bare feet: the average of the two values the scale sends (only the first if they differ by more than 20 %); both raw values are attributes. *Unknown* when there was no skin contact (socks) |
 | Last weigh-in | when the last weight was taken |
 | Battery | % (diagnostic), read at each weigh-in |
-| Impedance 2 | Ω, the scale's second impedance value |
 | Last session | diagnostic: what happened when the scale last woke (connecting, connect failed with RSSI, weighed X kg) |
 | Assigned to | who the last weigh-in belongs to (only with profiles, see below) |
 
@@ -37,7 +36,7 @@ Every weigh-in lands on the scale first, then goes to a person:
   weight is within the tolerance (2 kg by default). If two people are that close, or nobody is, it waits for you.
   The scale can't tell people apart beyond weight, so similar weights always ask.
 
-Each weigh-in fires the event `qn_scale_weigh_in` with `weight_kg`, `impedance_ohm`, `impedance2_ohm`,
+Each weigh-in fires the event `qn_scale_weigh_in` with `weight_kg`, `impedance_ohm` (and the raw `impedance1_ohm`, `impedance2_ohm`),
 `assigned_to`, `candidates` (people within the tolerance) and `actions`: ready-made notification buttons, likely
 people first, at most three. A tapped button (`QN_SCALE_ASSIGN_<id>`) is handled by the integration itself, so the
 notification only needs to show them:
@@ -74,7 +73,7 @@ may win, and that weigh-in won't reach Home Assistant.
 ### HACS
 
 1. HACS → ⋮ → **Custom repositories** → add `https://github.com/zen29d/ha-qn-scale`, category **Integration**.
-2. Install **QN Smart Scale (Bluetooth)**, then restart Home Assistant.
+2. Install **QN Smart Scale**, then restart Home Assistant.
 
 ### Manual
 
@@ -99,6 +98,24 @@ python3 -m pytest tests/
 
 Other QN models may use the older FFE0 service or report weight in 0.1 kg: they are not supported yet. Open an
 issue with a debug log (`custom_components.qn_scale: debug`) if yours doesn't work.
+
+## Other scales
+
+Found automatically: scales advertising as `QN-Scale`. Read: those using the FFF0 layout with weight in 0.01 kg (as
+the HealthifyMe Smart Scale does). Other QN variants and other brands aren't supported yet, but the integration
+still records what they send, so support can be added:
+
+1. Add debug logging (or use Settings → Devices & services → QN Smart Scale → ⋮ → Enable debug logging):
+   ```yaml
+   logger:
+     logs:
+       custom_components.qn_scale: debug
+   ```
+2. Step on the scale. The log shows the advert, the scale's GATT layout and every packet (`rx <seconds> <char> <hex>`).
+   A scale without the FFF0 layout gets *Last session: unknown scale layout*, and everything it notifies is recorded
+   without writing anything to it.
+3. Download diagnostics: the same data from the last session (up to 600 packets), with the MAC address blanked out.
+   Attach it to an issue with the weight the scale's display showed.
 
 ## Troubleshooting
 

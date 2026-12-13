@@ -1,5 +1,5 @@
 {
-  "name": "QN Smart Scale (Bluetooth)",
+  "name": "QN Smart Scale",
   "homeassistant": "2025.1.0",
   "render_readme": true
 }
