@@ -22,6 +22,8 @@ SERVICE_UUID = "0000fff0-0000-1000-8000-00805f9b34fb"
 NOTIFY_UUID = "0000fff1-0000-1000-8000-00805f9b34fb"
 WRITE_UUID = "0000fff2-0000-1000-8000-00805f9b34fb"
 BATTERY_UUID = "00002a19-0000-1000-8000-00805f9b34fb"
+MANUFACTURER_UUID = "00002a29-0000-1000-8000-00805f9b34fb"
+FIRMWARE_UUID = "00002a26-0000-1000-8000-00805f9b34fb"
 
 PKT_INFO = 0x12
 PKT_ACK = 0x14
@@ -75,6 +77,7 @@ class Measurement:
     weight_kg: float
     impedance_ohm: int | None
     final: bool  # False when taken from a steady but never-final reading (scale gave no impedance)
+    impedance2_ohm: int | None = None
 
 
 @dataclass
@@ -116,8 +119,10 @@ class Session:
         self._final.append(r)
         if len(self._final) < STABLE_PACKETS_TO_PUBLISH:
             return None
-        imps = [x.impedance[0] for x in self._final if x.impedance and 100 <= x.impedance[0] <= 3000]
-        self.published = Measurement(r.weight_kg, int(median(imps)) if imps else None, True)
+        imp1 = [x.impedance[0] for x in self._final if x.impedance and 100 <= x.impedance[0] <= 3000]
+        imp2 = [x.impedance[1] for x in self._final if x.impedance and 100 <= x.impedance[1] <= 3000]
+        self.published = Measurement(r.weight_kg, int(median(imp1)) if imp1 else None, True,
+                                     int(median(imp2)) if imp2 else None)
         self._final = []
         return self.published
 

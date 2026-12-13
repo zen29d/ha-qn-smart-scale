@@ -58,6 +58,7 @@ def test_replay_publishes_exactly_once_per_weigh_in():
     m = results[0]
     assert m.weight_kg == 65.45 and m.final
     assert 490 <= m.impedance_ohm <= 515
+    assert 490 <= m.impedance2_ohm <= 515
     assert s.flush() is None
 
 

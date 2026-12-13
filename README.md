@@ -14,15 +14,56 @@ One device per scale, with:
 | Impedance | Ω, the body impedance the scale measures through your feet (median of the final readings) |
 | Last weigh-in | when the last weight was taken |
 | Battery | % (diagnostic), read at each weigh-in |
+| Impedance 2 | Ω, the scale's second impedance value |
+| Last session | diagnostic: what happened when the scale last woke (connecting, connect failed with RSSI, weighed X kg) |
+| Assigned to | who the last weigh-in belongs to (only with profiles, see below) |
 
 Values are kept across restarts: the scale sleeps between weigh-ins, so the entities never go *unavailable*.
 Body-fat style figures are not calculated: they would only be estimates from impedance, height and age.
+
+The device page shows the scale's firmware and manufacturer once it has been read.
+
+## People (profiles)
+
+Several people on one scale: add each person under **Settings → Devices & services → QN Smart Scale → Configure →
+Add a person**. Each person gets their own device with Weight, Impedance and Last weigh-in.
+
+Every weigh-in lands on the scale first, then goes to a person:
+
+- **By hand** (default): pick the person in the scale's *Assigned to* selector, or tap their button in a phone
+  notification (see below). Picking someone else later moves the reading, and the first person gets their earlier
+  value back, so a wrong tap is harmless.
+- **Automatically** (Configure → Auto-assignment, off by default): a weigh-in goes to the one person whose last
+  weight is within the tolerance (2 kg by default). If two people are that close, or nobody is, it waits for you.
+  The scale can't tell people apart beyond weight, so similar weights always ask.
+
+Each weigh-in fires the event `qn_scale_weigh_in` with `weight_kg`, `impedance_ohm`, `impedance2_ohm`,
+`assigned_to`, `candidates` (people within the tolerance) and `actions`: ready-made notification buttons, likely
+people first, at most three. A tapped button (`QN_SCALE_ASSIGN_<id>`) is handled by the integration itself, so the
+notification only needs to show them:
+
+```yaml
+automation:
+  - alias: "Scale: who weighed in?"
+    triggers:
+      - trigger: event
+        event_type: qn_scale_weigh_in
+    actions:
+      - action: notify.mobile_app_my_phone
+        data:
+          title: "Weigh-in"
+          message: "{{ trigger.event.data.weight_kg }} kg: who was it?"
+          data:
+            tag: qn-scale-weigh-in
+            actions: "{{ trigger.event.data.actions }}"
+```
 
 ## How it works
 
 The scale only advertises while you stand on it, and its broadcasts don't carry the weight. When Home Assistant sees
 it wake, this integration connects, configures it (kg), sends the time and reads the measurement packets until the
-reading is final. It uses Home Assistant's own Bluetooth stack, so the built-in adapter and
+reading is final. Home Assistant only reports an advert when it changes and a
+repeat weigh-in sends the same one, so the integration also watches the scale's last-seen time. It uses Home Assistant's own Bluetooth stack, so the built-in adapter and
 [ESPHome Bluetooth proxies](https://esphome.io/components/bluetooth_proxy.html) both work.
 
 **One device at a time:** the scale talks to whichever device connects first. If the phone app is open nearby it
@@ -63,7 +104,8 @@ issue with a debug log (`custom_components.qn_scale: debug`) if yours doesn't wo
 
 - **Not discovered:** step on the scale and stay on; check Settings → Bluetooth sees `QN-Scale`; move the scale
   closer or add an ESPHome Bluetooth proxy.
-- **Weigh-in missing:** close the phone app or turn off the phone's Bluetooth.
+- **Weigh-in missing:** look at *Last session*. `connect failed (RSSI −80)` means the signal is too weak: move
+  the scale closer or add a proxy. Otherwise close the phone app or turn off the phone's Bluetooth.
 - **Diagnostics:** Settings → Devices & services → QN Smart Scale → ⋮ → Download diagnostics.
 
 ## License

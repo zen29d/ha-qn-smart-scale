@@ -1,22 +1,31 @@
-"""One QN scale: connect when it wakes, run a weigh-in session, keep the last measurement."""
+"""One QN scale: connect when it wakes, run a weigh-in session, keep the last measurement, assign it to a profile."""
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import datetime
+from dataclasses import asdict
+from datetime import datetime, timedelta
 import logging
 import time
+from typing import Any
 
 from bleak.exc import BleakError
 from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .const import ACTION_PREFIX, CONF_AUTO_ASSIGN, CONF_PROFILES, CONF_TOLERANCE, DEFAULT_TOLERANCE, DOMAIN, EVENT_WEIGH_IN
+from .people import Assignments
 from .protocol import (
     BATTERY_UUID,
+    FIRMWARE_UUID,
+    MANUFACTURER_UUID,
     NOTIFY_UUID,
     WRITE_UUID,
     Measurement,
@@ -29,6 +38,9 @@ _LOGGER = logging.getLogger(__name__)
 
 COOLDOWN_S = 10  # after a session ends the scale keeps advertising briefly while it powers down
 SESSION_MAX_S = 180  # never hold the scale longer than this
+POLL_S = 2  # Bluetooth callbacks only fire when the advert *changes*; a repeat weigh-in sends the same advert
+ADVERT_MAX_AGE_S = 5
+STORE_VERSION = 1
 
 
 class QnScaleDevice:
@@ -40,11 +52,19 @@ class QnScaleDevice:
         self.measurement: Measurement | None = None
         self.measured_at: datetime | None = None
         self.battery: int | None = None
-        self.stats: dict = {"sessions": 0, "measurements": 0, "connect_errors": 0, "last_error": None}
+        self.status = "waiting for a weigh-in"
+        self.stats: dict = {"sessions": 0, "measurements": 0, "connect_errors": 0, "last_error": None, "last_rssi": None}
+        self.profiles: dict[str, str] = dict(entry.options.get(CONF_PROFILES, {}))
+        self.auto_assign: bool = entry.options.get(CONF_AUTO_ASSIGN, False)
+        self.tolerance: float = entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE)
+        self.assignments = Assignments(None, list(self.profiles))
+        self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._client: BleakClientWithServiceCache | None = None
         self._session: Session | None = None
         self._busy = False
+        self._info_read = False
         self._cooldown_until = 0.0
+        self._last_advert = 0.0
         self._last_config_write = 0.0
         self._timeout: asyncio.TimerHandle | None = None
         self._listeners: list[Callable[[], None]] = []
@@ -61,18 +81,34 @@ class QnScaleDevice:
             update()
 
     # ---- lifecycle -----------------------------------------------------------------------------
+    async def async_load(self) -> None:
+        self.assignments = Assignments(await self._store.async_load(), list(self.profiles))
+
     @callback
     def async_start(self) -> CALLBACK_TYPE:
-        return bluetooth.async_register_callback(
-            self.hass,
-            self._on_advertisement,
-            bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
-            bluetooth.BluetoothScanningMode.ACTIVE,
-        )
+        if info := bluetooth.async_last_service_info(self.hass, self.address, connectable=True):
+            self._last_advert = info.time  # never connect on an advert from before start-up
+        unsubs = [
+            bluetooth.async_register_callback(
+                self.hass,
+                self._on_advertisement,
+                bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
+                bluetooth.BluetoothScanningMode.ACTIVE,
+            ),
+            async_track_time_interval(self.hass, self._poll, timedelta(seconds=POLL_S)),
+            self.hass.bus.async_listen("mobile_app_notification_action", self._on_notification_action),
+        ]
+
+        def _unsub() -> None:
+            for unsub in unsubs:
+                unsub()
+
+        return _unsub
 
     async def async_stop(self) -> None:
         if self._timeout:
             self._timeout.cancel()
+            self._timeout = None
         if self._client and self._client.is_connected:
             try:
                 await self._client.disconnect()
@@ -80,42 +116,77 @@ class QnScaleDevice:
                 pass
         self._client = None
 
-    # ---- session -------------------------------------------------------------------------------
+    async def async_unload(self) -> None:
+        await self.async_stop()
+        await self._store.async_save(self.assignments.as_state())
+
+    # ---- wake-up detection ---------------------------------------------------------------------
     @callback
     def _on_advertisement(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
+        self._maybe_start(info)
+
+    @callback
+    def _poll(self, _now: datetime) -> None:
+        if self._busy or self._client:
+            return
+        info = bluetooth.async_last_service_info(self.hass, self.address, connectable=True)
+        if info and info.time > self._last_advert and time.monotonic() - info.time < ADVERT_MAX_AGE_S:
+            self._maybe_start(info)
+
+    @callback
+    def _maybe_start(self, info: bluetooth.BluetoothServiceInfoBleak) -> None:
+        self._last_advert = max(self._last_advert, info.time)
         if self._busy or self._client or time.monotonic() < self._cooldown_until:
             return
         self._busy = True
+        self.stats["last_rssi"] = info.rssi
+        self._set_status("connecting")
         self.entry.async_create_background_task(self.hass, self._run_session(info), f"qn_scale {self.address}")
 
+    # ---- session -------------------------------------------------------------------------------
     async def _run_session(self, info: bluetooth.BluetoothServiceInfoBleak) -> None:
+        try:
+            await self._connect_and_configure(info)
+        except Exception as err:  # noqa: BLE001 - a stuck _busy would silently stop all future weigh-ins
+            self.stats["last_error"] = f"{type(err).__name__}: {err}"
+            _LOGGER.warning("%s: session failed: %s", self.address, err)
+            self._set_status(f"failed: {err}")
+            self._cooldown_until = time.monotonic() + 3
+            await self.async_stop()
+        finally:
+            self._busy = False
+
+    async def _connect_and_configure(self, info: bluetooth.BluetoothServiceInfoBleak) -> None:
         ble_device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True) or info.device
         self._session = Session()
         self.stats["sessions"] += 1
         try:
             client = await establish_connection(
                 BleakClientWithServiceCache, ble_device, self.name,
-                disconnected_callback=self._on_disconnect, max_attempts=3,
+                disconnected_callback=self._on_disconnect, max_attempts=4,
             )
         except (BleakError, TimeoutError) as err:
             self.stats["connect_errors"] += 1
             self.stats["last_error"] = f"connect: {err}"
-            _LOGGER.debug("%s: could not connect: %s", self.address, err)
+            _LOGGER.warning("%s: could not connect (RSSI %s): %s", self.address, info.rssi, err)
+            self._set_status(f"connect failed (RSSI {info.rssi})")
             self._cooldown_until = time.monotonic() + 3
-            self._busy = False
             return
         self._client = client
-        self._busy = False
         self._timeout = self.hass.loop.call_later(SESSION_MAX_S, lambda: self.hass.async_create_task(self.async_stop()))
+        self._set_status("connected, weighing")
         try:
             await self._read_battery(client)
             await client.start_notify(NOTIFY_UUID, self._on_notify)
             await self._write(config_command())
             await self._write(time_command())
+            if not self._info_read:
+                await self._read_device_info(client)
             _LOGGER.debug("%s: session started", self.address)
         except BleakError as err:
             self.stats["last_error"] = f"setup: {err}"
-            _LOGGER.debug("%s: session setup failed: %s", self.address, err)
+            _LOGGER.warning("%s: session setup failed: %s", self.address, err)
+            self._set_status(f"setup failed: {err}")
             await self.async_stop()
 
     async def _read_battery(self, client) -> None:
@@ -126,6 +197,22 @@ class QnScaleDevice:
                     self.battery = value
         except (BleakError, IndexError) as err:
             _LOGGER.debug("%s: battery read failed: %s", self.address, err)
+
+    async def _read_device_info(self, client) -> None:
+        """Firmware and manufacturer from the Device Information service, onto the device page."""
+        values: dict[str, str] = {}
+        for key, uuid in (("sw_version", FIRMWARE_UUID), ("manufacturer", MANUFACTURER_UUID)):
+            try:
+                if client.services.get_characteristic(uuid):
+                    text = bytes(await client.read_gatt_char(uuid)).decode("utf-8", "ignore").strip("\x00 ")
+                    if text:
+                        values[key] = text
+            except BleakError as err:
+                _LOGGER.debug("%s: reading %s failed: %s", self.address, key, err)
+        self._info_read = True
+        registry = dr.async_get(self.hass)
+        if values and (entry := registry.async_get_device(identifiers={(DOMAIN, self.address)})):
+            registry.async_update_device(entry.id, **values)
 
     async def _write(self, data: bytes) -> None:
         if self._client and self._client.is_connected:
@@ -153,15 +240,60 @@ class QnScaleDevice:
         self._cooldown_until = time.monotonic() + COOLDOWN_S
         if self._session and (measurement := self._session.flush()):
             self._publish(measurement)
+        elif self._session and self._session.published is None:
+            self._set_status("disconnected without a reading")
         _LOGGER.debug("%s: disconnected", self.address)
 
+    @callback
+    def _set_status(self, status: str) -> None:
+        self.status = status
+        self._notify_listeners()
+
+    # ---- weigh-ins and profiles ----------------------------------------------------------------
     @callback
     def _publish(self, measurement: Measurement) -> None:
         self.measurement = measurement
         self.measured_at = dt_util.utcnow()
         self.stats["measurements"] += 1
+        self.status = f"weighed {measurement.weight_kg:.2f} kg"
         _LOGGER.debug("%s: %s", self.address, measurement)
+        record = {**asdict(measurement), "at": self.measured_at.isoformat()}
+        assigned, candidates = self.assignments.new_weigh_in(record, self.auto_assign, self.tolerance)
+        self._save()
         self._notify_listeners()
+        # Ready-made notification buttons: likely people first, at most 3 (phone limit).
+        order = candidates + [pid for pid in self.profiles if pid not in candidates]
+        self.hass.bus.async_fire(EVENT_WEIGH_IN, {
+            "entry_id": self.entry.entry_id,
+            "scale": self.name,
+            "weight_kg": measurement.weight_kg,
+            "impedance_ohm": measurement.impedance_ohm,
+            "impedance2_ohm": measurement.impedance2_ohm,
+            "assigned_to": self.profiles.get(assigned) if assigned else None,
+            "candidates": [self.profiles[pid] for pid in candidates],
+            "actions": [{"action": f"{ACTION_PREFIX}{pid}", "title": self.profiles[pid]} for pid in order[:3]],
+        })
+
+    @callback
+    def async_assign(self, profile_id: str | None) -> bool:
+        if not self.assignments.assign(profile_id):
+            return False
+        self._save()
+        self._notify_listeners()
+        return True
+
+    @callback
+    def _on_notification_action(self, event: Event) -> None:
+        action = event.data.get("action", "")
+        if action.startswith(ACTION_PREFIX) and (pid := action[len(ACTION_PREFIX):]) in self.profiles:
+            self.async_assign(pid)
+
+    @callback
+    def _save(self) -> None:
+        self._store.async_delay_save(self.assignments.as_state, 1)
+
+    def profile_record(self, profile_id: str) -> dict[str, Any] | None:
+        return self.assignments.profiles.get(profile_id, {}).get("current")
 
     @property
     def last_packet(self) -> str:

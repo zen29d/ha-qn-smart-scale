@@ -7,7 +7,9 @@
       },
       "user": {
         "description": "Step on the scale to wake it, then choose it.",
-        "data": { "address": "Scale" }
+        "data": {
+          "address": "Scale"
+        }
       }
     },
     "abort": {
@@ -17,8 +19,61 @@
   },
   "entity": {
     "sensor": {
-      "impedance": { "name": "Impedance" },
-      "last_weigh_in": { "name": "Last weigh-in" }
+      "impedance": {
+        "name": "Impedance"
+      },
+      "last_weigh_in": {
+        "name": "Last weigh-in"
+      },
+      "impedance2": {
+        "name": "Impedance 2"
+      },
+      "last_session": {
+        "name": "Last session"
+      }
+    },
+    "select": {
+      "assigned_to": {
+        "name": "Assigned to"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Profiles",
+        "menu_options": {
+          "add_profile": "Add a person",
+          "remove_profile": "Remove people",
+          "settings": "Auto-assignment"
+        }
+      },
+      "add_profile": {
+        "title": "Add a person",
+        "description": "Each person gets their own Weight, Impedance and Last weigh-in sensors. Assign each weigh-in to a person with the scale's 'Assigned to' selector or from the phone notification.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "remove_profile": {
+        "title": "Remove people",
+        "description": "Their sensors and stored weigh-ins are removed.",
+        "data": {
+          "profiles": "People to remove"
+        }
+      },
+      "settings": {
+        "title": "Auto-assignment",
+        "description": "Off: every weigh-in waits for you to pick the person. On: a weigh-in goes to the one person whose last weight is within the tolerance; if two people are that close, or nobody is, it waits for you. You can always reassign it.",
+        "data": {
+          "auto_assign": "Assign automatically when only one person matches",
+          "tolerance_kg": "Tolerance (kg)"
+        }
+      }
+    },
+    "error": {
+      "name_exists": "There is already a person with that name.",
+      "empty_name": "Enter a name."
     }
   }
 }
