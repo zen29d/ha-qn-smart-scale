@@ -4,6 +4,8 @@ Read your **weight straight from a QN ("QN-Scale") Bluetooth body scale**: local
 no account. QN (Qingniu/Yolanda) is the chipset inside many budget smart scales; this integration was built and
 tested with the **HealthifyMe Smart Scale**, which advertises as `QN-Scale`.
 
+The Binary Panda article [My Weight, Without the Subscription Crap](https://binarypanda.me/posts/healthifyme-scale-home-assistant/) follows the Bluetooth protocol investigation, local Home Assistant integration, and multi-person measurement workflow.
+
 ## What you get
 
 One device per scale, with:
