@@ -81,6 +81,8 @@ automation:
 
 ## How it works
 
+![QN Smart Scale local Bluetooth protocol and data flow: the scale advertises locally, Home Assistant opens the GATT session, and the integration publishes measured values before optional person assignment and local estimates.](docs/data-flow.svg)
+
 The scale only advertises while you stand on it, and its broadcasts don't carry the weight. When Home Assistant sees
 it wake, this integration connects, configures it (kg), sends the time and reads the measurement packets until the
 reading is final. Home Assistant only reports an advert when it changes and a

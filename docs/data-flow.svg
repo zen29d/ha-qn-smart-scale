@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="880" viewBox="0 0 1400 880" role="img" aria-labelledby="title desc">
+  <title id="title">QN Smart Scale local Bluetooth protocol and data flow</title>
+  <desc id="desc">A QN scale advertises while awake. Home Assistant Bluetooth or an ESPHome proxy carries the local BLE session. The integration configures the scale over FFF2, receives weight and impedance notifications over FFF1, publishes scale entities, assigns a reading to a person, fires an event, and retains redacted diagnostics.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker>
+    <style>
+      .bg{fill:#0d1117}.zone{fill:#161b22;stroke:#30363d;stroke-width:2}.node{fill:#21262d;stroke:#484f58;stroke-width:2}.measured{fill:#17231f;stroke:#2dd4bf;stroke-width:2}.estimate{fill:#211d2b;stroke:#a78bfa;stroke-width:2}.title{fill:#f0f6fc;font:700 28px system-ui,sans-serif}.zone-title{fill:#8b949e;font:700 14px system-ui,sans-serif;letter-spacing:1px}.label{fill:#f0f6fc;font:700 18px system-ui,sans-serif}.small{fill:#b1bac4;font:14px system-ui,sans-serif}.note{fill:#8b949e;font:13px system-ui,sans-serif}.flow{fill:none;stroke:#58a6ff;stroke-width:3;marker-end:url(#arrow-blue)}.local{fill:none;stroke:#2dd4bf;stroke-width:3;marker-end:url(#arrow-teal)}.write{fill:none;stroke:#58a6ff;stroke-width:3;marker-end:url(#arrow-blue)}
+    </style>
+  </defs>
+
+  <rect class="bg" width="1400" height="880" rx="18"/>
+  <text class="title" x="55" y="52">QN Smart Scale: local Bluetooth protocol and data flow</text>
+
+  <rect class="zone" x="40" y="85" width="300" height="700" rx="16"/>
+  <text class="zone-title" x="70" y="120">SCALE</text>
+  <rect class="node" x="80" y="165" width="220" height="205" rx="12"/>
+  <text class="label" x="190" y="205" text-anchor="middle">QN-Scale</text>
+  <text class="small" x="190" y="239" text-anchor="middle">Wakes when stepped on</text>
+  <text class="small" x="190" y="266" text-anchor="middle">Advertises over BLE</text>
+  <line x1="110" y1="289" x2="270" y2="289" stroke="#484f58"/>
+  <text class="small" x="190" y="322" text-anchor="middle">Measures weight</text>
+  <text class="small" x="190" y="347" text-anchor="middle">and impedance</text>
+  <rect class="measured" x="80" y="435" width="220" height="165" rx="12"/>
+  <text class="label" x="190" y="475" text-anchor="middle">Tested hardware</text>
+  <text class="small" x="190" y="510" text-anchor="middle">HealthifyMe Smart Scale</text>
+  <text class="small" x="190" y="537" text-anchor="middle">FFF0 service layout</text>
+  <text class="note" x="190" y="575" text-anchor="middle">Other QN variants inferred,</text>
+  <text class="note" x="190" y="596" text-anchor="middle">not claimed compatible</text>
+
+  <rect class="zone" x="380" y="85" width="300" height="700" rx="16"/>
+  <text class="zone-title" x="410" y="120">LOCAL BLE TRANSPORT</text>
+  <rect class="node" x="420" y="165" width="220" height="245" rx="12"/>
+  <text class="label" x="530" y="205" text-anchor="middle">Home Assistant</text>
+  <text class="label" x="530" y="231" text-anchor="middle">Bluetooth</text>
+  <text class="small" x="530" y="270" text-anchor="middle">Built-in adapter or</text>
+  <text class="small" x="530" y="295" text-anchor="middle">ESPHome active proxy</text>
+  <line x1="450" y1="318" x2="610" y2="318" stroke="#484f58"/>
+  <text class="small" x="530" y="347" text-anchor="middle">Carries the GATT session</text>
+  <text class="small" x="530" y="372" text-anchor="middle">between scale and integration</text>
+  <text class="label" x="530" y="490" text-anchor="middle">Local boundary</text>
+  <text class="small" x="530" y="524" text-anchor="middle">No QN vendor cloud</text>
+  <text class="small" x="530" y="549" text-anchor="middle">No phone app or account</text>
+
+  <rect class="zone" x="720" y="85" width="640" height="700" rx="16"/>
+  <text class="zone-title" x="750" y="120">HOME ASSISTANT</text>
+  <rect class="node" x="760" y="155" width="270" height="235" rx="12"/>
+  <text class="label" x="895" y="195" text-anchor="middle">QN Smart Scale</text>
+  <text class="label" x="895" y="221" text-anchor="middle">integration</text>
+  <text class="small" x="895" y="260" text-anchor="middle">Validates checksums</text>
+  <text class="small" x="895" y="285" text-anchor="middle">Waits for stable final packets</text>
+  <text class="small" x="895" y="310" text-anchor="middle">Combines impedance samples</text>
+  <line x1="795" y1="334" x2="995" y2="334" stroke="#484f58"/>
+  <text class="note" x="895" y="362" text-anchor="middle">Publishes measured data</text>
+
+  <rect class="measured" x="1080" y="155" width="240" height="155" rx="12"/>
+  <text class="label" x="1200" y="195" text-anchor="middle">Scale device</text>
+  <text class="small" x="1200" y="230" text-anchor="middle">Weight · impedance</text>
+  <text class="small" x="1200" y="255" text-anchor="middle">Battery · last weigh-in</text>
+  <text class="small" x="1200" y="280" text-anchor="middle">Last session</text>
+
+  <rect class="node" x="760" y="430" width="270" height="170" rx="12"/>
+  <text class="label" x="895" y="470" text-anchor="middle">Person assignment</text>
+  <text class="small" x="895" y="505" text-anchor="middle">Manual selection, or automatic</text>
+  <text class="small" x="895" y="530" text-anchor="middle">only when one profile matches</text>
+  <text class="note" x="895" y="570" text-anchor="middle">Reassignment restores history</text>
+
+  <rect class="measured" x="1080" y="385" width="240" height="115" rx="12"/>
+  <text class="label" x="1200" y="425" text-anchor="middle">Person device</text>
+  <text class="small" x="1200" y="460" text-anchor="middle">Measured weight + impedance</text>
+  <text class="note" x="1200" y="484" text-anchor="middle">Separate Home Assistant device</text>
+
+  <rect class="estimate" x="1080" y="525" width="240" height="105" rx="12"/>
+  <text class="label" x="1200" y="563" text-anchor="middle">Calculated estimates</text>
+  <text class="small" x="1200" y="592" text-anchor="middle">BMI · BMR · fat-free mass</text>
+  <text class="small" x="1200" y="615" text-anchor="middle">body fat · not measured</text>
+
+  <rect class="node" x="760" y="660" width="270" height="85" rx="12"/>
+  <text class="label" x="895" y="692" text-anchor="middle">qn_scale_weigh_in event</text>
+  <text class="small" x="895" y="720" text-anchor="middle">Assignment · candidates · actions</text>
+
+  <rect class="node" x="1080" y="660" width="240" height="85" rx="12"/>
+  <text class="label" x="1200" y="692" text-anchor="middle">Diagnostics</text>
+  <text class="small" x="1200" y="720" text-anchor="middle">Raw session · MAC redacted</text>
+
+  <path class="local" d="M300 215H420"/>
+  <text class="note" x="360" y="199" text-anchor="middle">advertisement</text>
+  <path class="local" d="M640 215H760"/>
+  <text class="note" x="700" y="199" text-anchor="middle">discovery</text>
+  <path class="write" d="M760 295H640"/>
+  <text class="note" x="700" y="282" text-anchor="middle">config + time</text>
+  <path class="write" d="M420 295H300"/>
+  <text class="note" x="360" y="282" text-anchor="middle">FFF2 write</text>
+  <path class="local" d="M300 350H420"/>
+  <text class="note" x="360" y="375" text-anchor="middle">FFF1 notify</text>
+  <path class="local" d="M640 350H760"/>
+  <text class="note" x="700" y="375" text-anchor="middle">measurement packets</text>
+  <path class="flow" d="M1030 232H1080"/>
+  <path class="flow" d="M895 390V430"/>
+  <text class="note" x="912" y="417">new weigh-in</text>
+  <path class="flow" d="M1030 480H1080"/>
+  <path class="flow" d="M1200 500V525"/>
+  <text class="note" x="1215" y="518">profile details</text>
+  <path class="flow" d="M895 600V660"/>
+  <path class="flow" d="M1030 350H1055V702H1080"/>
+  <text class="note" x="1068" y="646" text-anchor="end">session evidence</text>
+
+  <text class="note" x="700" y="838" text-anchor="middle">Measured values come from the scale. Body figures are estimates calculated locally from the measured values and profile details.</text>
+</svg>
